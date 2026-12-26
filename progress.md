@@ -1,5 +1,15 @@
 # Progress
 
+## 26 December 2026, overnight work for 0.2.7
+
+GitHub marked #157, #159, #160, #161 and #162 merged on main at 9619912c69. The locked Linux workspace check for all targets passed, as did 10/10 source checks, 209/209 plugin tests and 9/9 selected engine cases. The 027-shortcuts branch adds the key change and updated manual. A main push that touches docs or site publishes the website. Hold those two commits for 0.2.7. Keep issues open through release.
+
+- #149. Ctrl/Cmd+1 opens Schematic and Ctrl/Cmd+2 opens Board. Updated the Altium preset, shortcut table, window screenshot and palette. Nine keymap tests passed. The Linux Rune replay on pic_programmer showed Board then Schematic before the change, then Schematic and Board after it. Inspected main-{one,two}-1440x900-light.png and after-{one,two}-{1440x900,960x640}-{light,dark}.png in ~/kelvin-build/027/night. Grade A for keyboard switching. Native Mac input remains untested.
+- #157. The inspector hid all three footprint tabs in a 960 × 640 window. Compare narrow.png with final-{Libraries,Layers,Objects}-{960x640,1440x900}-{light,dark}.png in the same folder. Grade A for the sidebar after replaying all three tab clicks in the app. Substituting the screen position for the flipped pad position broke the regression test. Restoring the transform passed.
+- #158 and #159. On Linux with kicad-python 0.8.0 all eleven cases failed at 981387581f and matched the reported KiCad results at 1ef1c8eaf5. See 159-before-after.log. Python tests passed 92/92. Restoring mask expansion survived a second save. Both a successful clearance query on a copy and an interrupted query left the saved board byte-identical. The separate zone lock, child ID and repeated board reads are still open.
+- #160. Reproduced unwanted copper on an empty zone and the loss of a 1 mm notch. The combined fix reads the engine’s dirty, filled zones and leaves concave outlines as drawn. All four outline and refill cases passed with the automatic refill disabled in the cutout case.
+- #161 and #162. Six of nine engine cases passed before the changes. The first sheet check missed uppercase UUIDs. The revised command matches parsed IDs and refuses connections it cannot verify. The test compares the netlist before and after refusal. Invalid custom rules now stop fabrication preflight.
+
 [Studio rendering, model coverage, frame times and three failed blind trials](docs/progress/024-studio.md)
 
 ## 2026-12-20 · Tour and What’s New on main for 0.2.1
