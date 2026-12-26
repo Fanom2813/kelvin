@@ -111,7 +111,7 @@ How to read the tables:
 | Highlight Net | `` ` `` | `` ` `` |
 | Clear Net Highlighting | `~` | `~` |
 | Toggle Net Highlight | `` Alt+` `` | `` ⌥` `` |
-| Switch to Schematic Editor | `Ctrl+2` | `⌘2` |
+| Switch to Schematic Editor | `Ctrl+1` | `⌘1` |
 | New... | `Ctrl+N` | `⌘N` |
 | Open... | `Ctrl+O` | `⌘O` |
 | Save As... | `Ctrl+Shift+S` | `⇧⌘S` |
@@ -237,7 +237,7 @@ How to read the tables:
 | Clear Net Highlighting | `~` | `~` |
 | Next Net Item | `Tab` | `⇥` |
 | Previous Net Item | `Shift+Tab` | `⇧⇥` |
-| Switch to PCB Editor | `Ctrl+1` | `⌘1` |
+| Switch to PCB Editor | `Ctrl+2` | `⌘2` |
 | Unselect All | `Ctrl+Shift+A` | `⇧⌘A` |
 | Finish | `End` | `↘` |
 | Import Graphics... | `Ctrl+Shift+F` | `⇧⌘F` |
@@ -416,7 +416,7 @@ Only the keys that differ from the Kelvin keys are listed. A comma means one key
 | Flip Board View | `Ctrl+F` | `⌃F` |
 | Appearance | `L` | `L` |
 | 3D Viewer | `3` or `Ctrl+Alt+3` | `3` or `⌥⌘3` |
-| Switch to PCB Editor | `Ctrl+1` | `⌘1` |
+| Switch to PCB Editor | `Ctrl+2` | `⌘2` |
 | Edit Grids... | `Ctrl+G` | `⌃G` |
 | Switch to Next Grid | `G` | `G` |
 | Switch to Previous Grid | `Shift+G` | `⇧G` |
