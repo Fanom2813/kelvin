@@ -386,7 +386,7 @@
       if (sheet !== undefined) {
         const want = `/${String(sheet).replace(/^\/+|\/+$/g, "")}/`.replace("//", "/").toLowerCase();
         const at = [...call("find", { kind: "sheet", fields: ["sheet"], limit: 1000 }).sheets].findIndex((row) => row.sheet.toLowerCase() === want);
-        document = call("summary").sheets[at]?.document ?? String(sheet);
+        document = k.query("summary").sheets[at]?.document ?? String(sheet);
       }
       return k.apply("schematic.tidy", { ...(document === undefined ? {} : { document }), ...(refs === undefined ? {} : { refs }) }).output.at(-1);
     };

@@ -1,6 +1,6 @@
 use serde_json::{Value, json};
 
-use super::sheet_fixture_tests::{FONT, write_sheet};
+use super::sheet_fixture_tests::{FONT, open_sheet, write_sheet};
 use super::{Call, Engine};
 
 const ROOT: &str = "ffffffff-0000-4000-8000-0000000000ff";
@@ -153,6 +153,24 @@ fn two_nets_join_only_when_asked_by_rename_or_pin_connect() {
     engine.apply_batch(&[connect(json!({ "R5.2": "/Main/UART0/TX" }))]).unwrap();
     let after = netlist(&engine);
     assert!(after.contains("(name \"/Main/UART0{slash}TX\")"), "the name of a root sheet is a sheet path too:\n{after}");
+    let path = format!("/{ROOT}");
+    let parts = [placed("R", 1, "R1", 50.8, 50.8, &path, &[(1, 2), (2, 3)]), placed("R", 4, "R2", 76.2, 50.8, &path, &[(1, 5), (2, 6)])];
+    let named = [tag("label", "KEEP", None, 50.8, 46.99, 0, 8), placed("+3V3", 9, "#PWR01", 50.8, 54.61, &path, &[(1, 0xa)])];
+    let items = [parts.join(" "), named.join(" "), wire(50.8, 46.99, 76.2, 46.99, 7), wire(50.8, 54.61, 76.2, 54.61, 0xb)].join(" ");
+    let mut engine = open_sheet(&crate::test_ref::scratch("sch-pin-leaves-net").join("t.kicad_sch"), ROOT, &LIBS.replace("{FONT}", FONT), &items);
+    let before = netlist(&engine);
+    engine.apply_batch(&[connect(json!({ "R1.1": "NEW", "R1.2": "OTHER" }))]).unwrap();
+    let after = netlist(&engine);
+    let on = |name: &str| after.split("(net\n").find(|net| net.contains(&format!("(name \"{name}\")"))).is_some_and(|net| net.contains("(ref \"R2\")") && !net.contains("(ref \"R1\")"));
+    assert!(on("/KEEP") && on("+3V3"), "a pin that leaves its net leaves the label and the power symbol to the other pin:\n{after}");
+    engine.undo().unwrap();
+    assert_eq!(netlist(&engine), before, "one undo restores both connections");
+    let middle = placed("R", 0xc, "R3", 63.5, 50.8, &path, &[(1, 0xd), (2, 0xe)]);
+    let mut engine = open_sheet(&crate::test_ref::scratch("sch-pin-mid-wire").join("t.kicad_sch"), ROOT, &LIBS.replace("{FONT}", FONT), &format!("{items} {middle}"));
+    let before = netlist(&engine);
+    let refused = engine.apply_batch(&[connect(json!({ "R3.1": "NEW" }))]).unwrap_err().to_string();
+    assert!(refused.contains("R3.1 lies in the middle of a wire"), "{refused}");
+    assert_eq!(netlist(&engine), before, "a refused mid-wire move must leave both ends connected");
 }
 
 #[test]
