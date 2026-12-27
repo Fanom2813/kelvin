@@ -1,0 +1,125 @@
+name: Intel Mac
+
+# Builds Kelvin for Intel Macs. The programs and ngspice are built here for x86_64;
+# libraries, demos and licences come from the official Mac package of the same version.
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/intel-mac.yml]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Released version to build
+        default: 0.2.6
+
+permissions:
+  contents: read
+
+env:
+  VERSION: ${{ inputs.version || '0.2.6' }}
+  MACOSX_DEPLOYMENT_TARGET: "11.0"
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  programs:
+    runs-on: macos-15-intel
+    timeout-minutes: 120
+    env:
+      # Fat LTO needs more memory and time than the runner has.
+      CARGO_PROFILE_RELEASE_LTO: "off"
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+      CARGO_PROFILE_RELEASE_DEBUG: "0"
+      KELVIN_COMMIT_HASH: intel
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: v${{ env.VERSION }}
+          persist-credentials: false
+      - run: rustup update stable --no-self-update
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            target
+            ~/.cargo/registry
+            ~/.cargo/git/db
+          key: intel-${{ env.VERSION }}
+      - run: cargo +stable build --release --locked --bin kelvin-app --bin kelvin
+      - run: |
+          mkdir out && cp target/release/kelvin target/release/kelvin-app out/
+          for f in out/*; do test "$(lipo -archs "$f")" = x86_64; done
+          tar -cf programs.tar -C out .
+      - uses: actions/upload-artifact@v4
+        with: { name: programs, path: programs.tar, retention-days: 3 }
+
+  ngspice:
+    runs-on: macos-15-intel
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: v${{ env.VERSION }}
+          persist-credentials: false
+      - run: |
+          # The script copies ngspice's start-up scripts from here; the package step uses the official ones.
+          mkdir -p "$HOME/kelvin-build/stock/lib/ngspice/scripts"
+          bash tools/release/ngspice-macos.sh || { tail -40 "$HOME"/kelvin-build/ngspice-47/*.log; exit 1; }
+          tar -cf ngspice.tar -C "$HOME/kelvin-build/ngspice-47/stage/lib" .
+      - uses: actions/upload-artifact@v4
+        with: { name: ngspice, path: ngspice.tar, retention-days: 3 }
+
+  package:
+    needs: [programs, ngspice]
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { merge-multiple: true }
+      - name: Put the Intel programs into the official package
+        run: |
+          base=https://github.com/hridaya423/kelvin/releases/download/v$VERSION
+          curl -fsSLO "$base/Kelvin-macos-arm64.dmg"
+          curl -fsSLO "$base/SHA256SUMS"
+          grep 'Kelvin-macos-arm64.dmg$' SHA256SUMS | shasum -a 256 -c -
+          mkdir mnt stage programs ngspice
+          hdiutil attach -quiet -nobrowse -readonly -mountpoint mnt Kelvin-macos-arm64.dmg
+          ditto mnt/Kelvin.app stage/Kelvin.app
+          hdiutil detach -quiet mnt
+          tar -xf programs.tar -C programs
+          tar -xf ngspice.tar -C ngspice
+          c=stage/Kelvin.app/Contents
+          cp programs/kelvin programs/kelvin-app "$c/MacOS/"
+          cp ngspice/libngspice.dylib "$c/MacOS/"
+          cp ngspice/ngspice/*.cm "$c/lib/ngspice/"
+          rm -rf "$c/_CodeSignature" "$c/CodeResources"
+      - name: No Apple silicon program may be left
+        run: |
+          find stage/Kelvin.app -type f -print0 | xargs -0 file | grep 'Mach-O' | tee machos.txt
+          if grep -v x86_64 machos.txt; then echo "not Intel"; exit 1; fi
+      - run: |
+          while IFS= read -r -d '' f; do
+            if file "$f" | grep -q Mach-O; then codesign --force --sign - "$f"; fi
+          done < <(find stage/Kelvin.app -type f -print0)
+          codesign --force --sign - stage/Kelvin.app
+          codesign --verify --deep --strict stage/Kelvin.app
+      - name: Run it on an Intel Mac
+        run: |
+          k=$PWD/stage/Kelvin.app/Contents/MacOS/kelvin
+          cp -R stage/Kelvin.app/Contents/SharedSupport/demos/pic_programmer demo && chmod -R u+w demo
+          "$k" version
+          "$k" pcb drc --format json -o drc.json demo/pic_programmer.kicad_pcb
+          "$k" sch erc --format json -o erc.json demo/pic_programmer.kicad_sch
+          "$k" pcb export gerbers -o gerbers/ demo/pic_programmer.kicad_pcb
+          test -s drc.json && test -s erc.json && ls gerbers
+          codesign --verify --deep --strict stage/Kelvin.app
+      - run: |
+          ln -s /Applications stage/Applications
+          hdiutil create -quiet -volname Kelvin -srcfolder stage -format UDZO Kelvin-macos-x86_64.dmg
+          ls -l Kelvin-macos-x86_64.dmg && shasum -a 256 Kelvin-macos-x86_64.dmg | tee Kelvin-macos-x86_64.dmg.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Kelvin-macos-x86_64
+          path: Kelvin-macos-x86_64.dmg*
+          compression-level: 0
