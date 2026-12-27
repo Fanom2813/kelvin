@@ -1,6 +1,7 @@
 name: Intel Mac
 
-# Builds Kelvin for Intel Macs. The programs and ngspice are built here for x86_64;
+# Builds Kelvin for Intel Macs on Apple silicon runners, which are quicker to get. Rosetta runs the
+# result. The programs and ngspice are built here for x86_64;
 # libraries, demos and licences come from the official Mac package of the same version.
 on:
   push:
@@ -25,7 +26,7 @@ defaults:
 
 jobs:
   programs:
-    runs-on: macos-15-intel
+    runs-on: macos-15
     timeout-minutes: 120
     env:
       # Fat LTO needs more memory and time than the runner has.
@@ -38,24 +39,24 @@ jobs:
         with:
           ref: v${{ env.VERSION }}
           persist-credentials: false
-      - run: rustup update stable --no-self-update
+      - run: rustup update stable --no-self-update && rustup target add --toolchain stable x86_64-apple-darwin
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             target
             ~/.cargo/registry
             ~/.cargo/git/db
-          key: intel-${{ env.VERSION }}
-      - run: cargo +stable build --release --locked --bin kelvin-app --bin kelvin
+          key: intel-cross-${{ env.VERSION }}
+      - run: cargo +stable build --release --locked --target x86_64-apple-darwin --bin kelvin-app --bin kelvin
       - run: |
-          mkdir out && cp target/release/kelvin target/release/kelvin-app out/
+          mkdir out && cp target/x86_64-apple-darwin/release/kelvin target/x86_64-apple-darwin/release/kelvin-app out/
           for f in out/*; do test "$(lipo -archs "$f")" = x86_64; done
           tar -cf programs.tar -C out .
       - uses: actions/upload-artifact@v4
         with: { name: programs, path: programs.tar, retention-days: 3 }
 
   ngspice:
-    runs-on: macos-15-intel
+    runs-on: macos-15
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -65,14 +66,14 @@ jobs:
       - run: |
           # The script copies ngspice's start-up scripts from here; the package step uses the official ones.
           mkdir -p "$HOME/kelvin-build/stock/lib/ngspice/scripts"
-          bash tools/release/ngspice-macos.sh || { tail -40 "$HOME"/kelvin-build/ngspice-47/*.log; exit 1; }
+          arch -x86_64 /bin/bash tools/release/ngspice-macos.sh || { tail -40 "$HOME"/kelvin-build/ngspice-47/*.log; exit 1; }
           tar -cf ngspice.tar -C "$HOME/kelvin-build/ngspice-47/stage/lib" .
       - uses: actions/upload-artifact@v4
         with: { name: ngspice, path: ngspice.tar, retention-days: 3 }
 
   package:
     needs: [programs, ngspice]
-    runs-on: macos-15-intel
+    runs-on: macos-15
     timeout-minutes: 30
     steps:
       - uses: actions/download-artifact@v4
@@ -104,14 +105,14 @@ jobs:
           done < <(find stage/Kelvin.app -type f -print0)
           codesign --force --sign - stage/Kelvin.app
           codesign --verify --deep --strict stage/Kelvin.app
-      - name: Run it on an Intel Mac
+      - name: Run it as an Intel program
         run: |
           k=$PWD/stage/Kelvin.app/Contents/MacOS/kelvin
           cp -R stage/Kelvin.app/Contents/SharedSupport/demos/pic_programmer demo && chmod -R u+w demo
-          "$k" version
-          "$k" pcb drc --format json -o drc.json demo/pic_programmer.kicad_pcb
-          "$k" sch erc --format json -o erc.json demo/pic_programmer.kicad_sch
-          "$k" pcb export gerbers -o gerbers/ demo/pic_programmer.kicad_pcb
+          arch -x86_64 "$k" version
+          arch -x86_64 "$k" pcb drc --format json -o drc.json demo/pic_programmer.kicad_pcb
+          arch -x86_64 "$k" sch erc --format json -o erc.json demo/pic_programmer.kicad_sch
+          arch -x86_64 "$k" pcb export gerbers -o gerbers/ demo/pic_programmer.kicad_pcb
           test -s drc.json && test -s erc.json && ls gerbers
           codesign --verify --deep --strict stage/Kelvin.app
       - run: |
