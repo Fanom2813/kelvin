@@ -19,6 +19,8 @@ permissions:
 env:
   VERSION: ${{ inputs.version || '0.2.6' }}
   MACOSX_DEPLOYMENT_TARGET: "11.0"
+  # .cargo/config.toml names a folder on the maintainer's PC; CI has to set its own.
+  CARGO_TARGET_DIR: ${{ github.workspace }}/target
 
 defaults:
   run:
